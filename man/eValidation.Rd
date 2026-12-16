@@ -12,7 +12,10 @@ eValidation(
   graph = TRUE,
   n_perm = 999,
   conf.level = 0.95,
-  seed = NULL
+  seed = NULL,
+  transform = c("none", "sqrt"),
+  n_boot = 0,
+  delta = NULL
 )
 }
 \arguments{
@@ -24,34 +27,102 @@ eValidation(
 
 \item{test}{Character string specifying which tests to perform. One of
 \code{"both"} (default), \code{"mantel"} (Mantel test only), or
-\code{"measures"} (divergence/similarity measures with permutation tests only).}
+\code{"measures"} (agreement measures only).}
 
 \item{graph}{Logical (default TRUE). If TRUE, heatmaps are displayed.}
 
-\item{n_perm}{Integer. Number of permutations for the permutation
-test on measures. Default is 999. Set to 0 to skip permutation testing.
-Ignored when \code{test = "mantel"}.}
+\item{n_perm}{Integer. Number of permutations. Default 999. Set to 0 to
+skip the permutation test.}
 
-\item{conf.level}{Numeric. Confidence level for intervals. Default is 0.95.}
+\item{conf.level}{Numeric. Confidence level for bootstrap intervals and
+the equivalence test. Default 0.95.}
 
 \item{seed}{Integer or NULL. Random seed for reproducibility.}
+
+\item{transform}{Character. Scale on which the measures are computed:
+\code{"none"} (default) uses the proximities \eqn{O} and \eqn{\hat{O}}
+directly, the scale on which the nLoI and the other measures are
+defined; \code{"sqrt"} uses \eqn{\sqrt{O}} and \eqn{\sqrt{\hat{O}}}, the
+scale used by \code{eValidation()} up to e2tree 1.2.0 (set it to
+reproduce results obtained with those versions).}
+
+\item{n_boot}{Integer. Number of bootstrap replicates for confidence
+intervals. Default 0 (no bootstrap).}
+
+\item{delta}{Numeric or NULL. Equivalence margin for the nLoI. If given
+(and \code{n_boot > 0}), fidelity is declared when the one-sided upper
+bootstrap bound of the nLoI is below \code{delta}.}
 }
 \value{
 An object of class \code{"eValidation"} containing:
 \describe{
-\item{Proximity_matrix_ensemble}{Ensemble proximity matrix (reordered)}
-\item{Proximity_matrix_e2tree}{E2Tree proximity matrix (reordered)}
-\item{mantel_test}{Mantel test result (NULL if \code{test = "measures"})}
+\item{Proximity_matrix_ensemble}{Ensemble proximity matrix, in
+hierarchical-clustering order and on the scale set by
+\code{transform}; the row names are the original observation indices}
+\item{Proximity_matrix_e2tree}{E2Tree proximity matrix, in the same
+order and on the same scale}
+\item{leaves}{Terminal node of each row of the two matrices, named by
+the original observation index; pass it to the \code{leaves}
+argument of \code{\link{loi}}, \code{\link{loi_perm}} or
+\code{\link{localLoI}}}
+\item{mantel_test}{Result of \code{ape::mantel.test()} (NULL if
+\code{test = "measures"})}
 \item{loi}{LoI object with decomposition (NULL if \code{test = "mantel"})}
-\item{measures}{Data frame with all measures (NULL if \code{test = "mantel"})}
-\item{permutation}{Permutation test results for measures (if applicable)}
+\item{measures}{Data frame with one row per measure: \code{method},
+\code{type}, \code{observed}, \code{null_mean} and \code{kappa};
+\code{null_sd}, \code{z_stat} and \code{p_value} when
+\code{n_perm > 0}; \code{ci_lower} and \code{ci_upper} when
+\code{n_boot > 0} (NULL if \code{test = "mantel"})}
+\item{permutation}{Permutation results (null distributions)}
+\item{bootstrap}{Bootstrap replicates (if \code{n_boot > 0})}
+\item{equivalence}{Equivalence test for the nLoI (if \code{delta} is given)}
+\item{n, n_perm, n_boot, conf.level, transform, test}{The settings used}
 }
 }
 \description{
-Compares the ensemble proximity matrix with the E2Tree-estimated proximity
-matrix using multiple divergence and similarity measures. Can perform the
-Mantel test, permutation tests on divergence/similarity measures (nLoI,
-Hellinger, wRMSE, RV, SSIM), or both.
+Compares the ensemble proximity matrix \eqn{O} with the E2Tree proximity
+matrix \eqn{\hat{O}} through a family of agreement measures (nLoI and its
+metric version \eqn{\sqrt{nLoI}}, Hellinger distance, wRMSE, RV
+(congruence) coefficient, SSIM) and the Mantel correlation as an
+association baseline. Three complementary outputs are returned:
+\enumerate{
+\item \strong{Point estimates} of each measure and the chance-corrected
+fidelity \eqn{\kappa = 1 - \tau/\mu_0} (divergences) or
+\eqn{\kappa = (\tau - \mu_0)/(1 - \mu_0)} (similarities), where
+\eqn{\mu_0} is the mean under random relabelling (exact, closed form,
+for the nLoI).
+\item A \strong{unified row/column permutation test} of the null
+hypothesis of no association between the two structures (a minimal
+requirement, not evidence of high fidelity).
+\item Optional \strong{bootstrap confidence intervals} (observation-level
+resampling, conditional on the fitted models) and an optional
+\strong{equivalence test} \eqn{H_0: nLoI \ge \delta}.
+}
+}
+\details{
+The nLoI is a symmetric Csiszar f-divergence with generator
+\eqn{f(t) = (t-1)^2/\max(1,t)}; it is not a metric, whereas
+\eqn{\sqrt{nLoI}} satisfies the triangle inequality. Being a monotone
+transformation, \eqn{\sqrt{nLoI}} has the same permutation p-value as the
+nLoI. SSIM is computed under the canonical ordering given by hierarchical
+clustering of \code{D}; unlike the other measures it is not invariant to
+the ordering of the observations and is excluded from the bootstrap.
+
+Two Mantel statistics can appear in the output. The row \code{Mantel} of
+the measures table is the Pearson correlation between the off-diagonal
+entries of the two matrices, on the scale set by \code{transform}, tested
+(one-sided) with the same permutations as the other measures. The Mantel
+test run when \code{test} is \code{"both"} or \code{"mantel"} is
+\code{ape::mantel.test()} applied to \eqn{\hat{O}} and \eqn{1 - D} on the
+original scale, with its own 999 permutations: its \code{z.stat} is the sum
+of the cross-products of the off-diagonal entries and its p-value is
+two-sided.
+
+In regression, leaves whose weight \eqn{W_t} is zero have
+\eqn{\hat{o}_{ij} = 0} also between their own members. The within- and
+between-leaf decomposition of the nLoI is therefore computed from the
+leaves of \code{fit} (returned as \code{leaves}), not from
+\eqn{\hat{o}_{ij} > 0}.
 }
 \examples{
 \donttest{
@@ -70,7 +141,8 @@ D <- createDisMatrix(ensemble, data=training, label = "Species",
 setting <- list(impTotal=0.1, maxDec=0.01, n=2, level=5)
 tree <- e2tree(Species ~ ., training, D, ensemble, setting)
 
-val <- eValidation(training, tree, D, n_perm = 199)
+val <- eValidation(training, tree, D, n_perm = 199, n_boot = 199,
+                   delta = 0.1)
 print(val)
 summary(val)
 plot(val)

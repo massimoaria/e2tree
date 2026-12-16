@@ -17,6 +17,9 @@ status](https://www.r-pkg.org/badges/version/e2tree)](https://CRAN.R-project.org
 <img src="man/figures/e2tree_logo.png" width="400"  />
 </p>
 
+📖 **Documentation, tutorials and function reference:**
+<https://e2tree.agostinognasso.com/>
+
 The **Explainable Ensemble Trees** (**e2tree**) key idea consists of the
 definition of an algorithm to represent every ensemble approach based on
 decision trees model using a single tree-like structure. The goal is to
@@ -317,13 +320,13 @@ Use the standard `predict()` method for prediction on new data:
 # Predict on validation set
 pred <- predict(tree, newdata = validation, target = "virginica")
 head(pred)
-#>      fit accuracy score
-#> 1 setosa        1     0
-#> 2 setosa        1     0
-#> 3 setosa        1     0
-#> 4 setosa        1     0
-#> 5 setosa        1     0
-#> 6 setosa        1     0
+#>      fit accuracy score node
+#> 1 setosa        1     0    2
+#> 2 setosa        1     0    2
+#> 3 setosa        1     0    2
+#> 4 setosa        1     0    2
+#> 5 setosa        1     0    2
+#> 6 setosa        1     0    2
 ```
 
 Comparison of predictions (training sample) of RF and e2tree
@@ -478,13 +481,31 @@ argument:
 | Measure | Type | Range | What it measures |
 |----|----|----|----|
 | **nLoI** | divergence | \[0, 1\] | Normalized Loss of Interpretability — weighted divergence with diagnostic decomposition |
+| **sqrt(nLoI)** | divergence | \[0, 1\] | Square root of the nLoI — a proper metric (the nLoI itself violates the triangle inequality) |
 | **Hellinger** | divergence | \[0, 1\] | Hellinger distance — robust to sparse matrices |
 | **wRMSE** | divergence | \[0, 1\] | Weighted RMSE — emphasizes high-proximity regions |
 | **RV** | similarity | \[0, 1\] | RV coefficient — global structural similarity (scale-invariant) |
 | **SSIM** | similarity | \[-1, 1\] | Structural Similarity Index — captures local block patterns |
 
 All measures are tested simultaneously using a **unified row/column
-permutation test**.
+permutation test**, and the Mantel correlation is reported in the same
+table with the same permutations. Every measure also comes with a
+chance-corrected fidelity `kappa` (the null mean of the nLoI is computed
+exactly). With `n_boot > 0` the intervals are obtained by an
+observation-level bootstrap, and `delta` adds an equivalence test of H0:
+nLoI \>= `delta`.
+
+Two details matter when comparing with the nLoI paper:
+
+- **Scale.** The measures are computed on the proximities themselves
+  (`transform = "none"`, the default), the scale on which they are
+  defined. Versions up to 1.2.0 used the square roots of the two
+  matrices, which `transform = "sqrt"` reproduces.
+- **Leaf weights in regression.** The E2Tree proximity uses the leaf
+  weight `Wt`, the normalized-variance index, which can be zero for
+  leaves that are too heterogeneous. Within-node pairs are then
+  identified from the leaves of the tree and not from `O_hat > 0`; the
+  leaf of each row of the matrices is returned as `val$leaves`.
 
 ### Running the validation
 
@@ -497,32 +518,28 @@ val <- eValidation(training, tree, D, test = "both", graph = FALSE, n_perm = 999
 ``` r
 print(val)
 #> 
-#> ##############################################################################
-#>    E2Tree Validation
-#> ##############################################################################
+#>   E2Tree Validation
+#>   Matrix dimension: 90 x 90   Pairs: 4005   Scale: O
+#>   Mantel test (ape, O-hat vs 1 - D): z = 1046.09, p = 0.0010 (two-sided)
 #> 
-#>   Matrix dimension:    90 x 90
-#>   Pairs:               4005
+#>   --------------------------------------------------------------------------------------------
+#>   Measure           Observed Null mean    kappa         Z   p-value
+#>   --------------------------------------------------------------------------------------------
+#>   nLoI       [div]    0.0238    0.3969    0.940    -56.78     0.001 
+#>   sqrt_nLoI  [div]    0.1543    0.6298    0.755    -90.49     0.001 
+#>   Hellinger  [div]    0.1367    0.6179    0.779    -92.67     0.001 
+#>   wRMSE      [div]    0.1646    0.8546    0.807   -140.57     0.001 
+#>   RV         [sim]    0.9835    0.3054    0.976    +55.43     0.001 
+#>   SSIM       [sim]    0.8311    0.0110    0.829   +142.89     0.001 
+#>   Mantel     [sim]    0.9769    0.0008    0.977    +55.43     0.001 
+#>   --------------------------------------------------------------------------------------------
+#>   Permutations: 999 (row/column, shared by all measures)
+#>   LoI decomposition (per-pair averages): mean_in = 0.0249, mean_out = 0.0234
 #> 
-#>   Mantel test:         z = 1046.09, p = 0.0010
-#> 
-#> ------------------------------------------------------------------------------
-#>   Measure          Type        Observed    Null mean    Z-stat     p-value
-#> ------------------------------------------------------------------------------
-#>   nLoI           [div]     0.0480     0.4126     -56.63   0.0010 ** 
-#>   Hellinger      [div]     0.2154     0.6250     -81.19   0.0010 ** 
-#>   wRMSE          [div]     0.1700     0.8406    -142.36   0.0010 ** 
-#>   RV             [sim]     0.9674     0.3294     +57.04   0.0010 ** 
-#>   SSIM           [sim]     0.6420     0.0088    +116.47   0.0010 ** 
-#> ------------------------------------------------------------------------------
-#>   Permutations: 999 (row/column), conf.level: 95%
-#> 
-#>   LoI Decomposition (per-pair avg):  mean_in = 0.007366,  mean_out = 0.064683
-#> 
-#>   [div] = divergence (lower=better), [sim] = similarity (higher=better)
-#>   Signif. codes: 0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1
-#> 
-#> ##############################################################################
+#>   [div] lower = better; [sim] higher = better. kappa: 1 = perfect, 0 = random relabelling.
+#>   Mantel row: Pearson correlation of the off-diagonal entries, on the scale above.
+#>   The permutation test assesses association only; fidelity is judged by the
+#>   observed values, kappa and their confidence intervals.
 ```
 
 **Summary** — includes the LoI diagnostic decomposition:
@@ -530,32 +547,28 @@ print(val)
 ``` r
 summary(val)
 #> 
-#> ##############################################################################
-#>    E2Tree Validation
-#> ##############################################################################
+#>   E2Tree Validation
+#>   Matrix dimension: 90 x 90   Pairs: 4005   Scale: O
+#>   Mantel test (ape, O-hat vs 1 - D): z = 1046.09, p = 0.0010 (two-sided)
 #> 
-#>   Matrix dimension:    90 x 90
-#>   Pairs:               4005
+#>   --------------------------------------------------------------------------------------------
+#>   Measure           Observed Null mean    kappa         Z   p-value
+#>   --------------------------------------------------------------------------------------------
+#>   nLoI       [div]    0.0238    0.3969    0.940    -56.78     0.001 
+#>   sqrt_nLoI  [div]    0.1543    0.6298    0.755    -90.49     0.001 
+#>   Hellinger  [div]    0.1367    0.6179    0.779    -92.67     0.001 
+#>   wRMSE      [div]    0.1646    0.8546    0.807   -140.57     0.001 
+#>   RV         [sim]    0.9835    0.3054    0.976    +55.43     0.001 
+#>   SSIM       [sim]    0.8311    0.0110    0.829   +142.89     0.001 
+#>   Mantel     [sim]    0.9769    0.0008    0.977    +55.43     0.001 
+#>   --------------------------------------------------------------------------------------------
+#>   Permutations: 999 (row/column, shared by all measures)
+#>   LoI decomposition (per-pair averages): mean_in = 0.0249, mean_out = 0.0234
 #> 
-#>   Mantel test:         z = 1046.09, p = 0.0010
-#> 
-#> ------------------------------------------------------------------------------
-#>   Measure          Type        Observed    Null mean    Z-stat     p-value
-#> ------------------------------------------------------------------------------
-#>   nLoI           [div]     0.0480     0.4126     -56.63   0.0010 ** 
-#>   Hellinger      [div]     0.2154     0.6250     -81.19   0.0010 ** 
-#>   wRMSE          [div]     0.1700     0.8406    -142.36   0.0010 ** 
-#>   RV             [sim]     0.9674     0.3294     +57.04   0.0010 ** 
-#>   SSIM           [sim]     0.6420     0.0088    +116.47   0.0010 ** 
-#> ------------------------------------------------------------------------------
-#>   Permutations: 999 (row/column), conf.level: 95%
-#> 
-#>   LoI Decomposition (per-pair avg):  mean_in = 0.007366,  mean_out = 0.064683
-#> 
-#>   [div] = divergence (lower=better), [sim] = similarity (higher=better)
-#>   Signif. codes: 0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1
-#> 
-#> ##############################################################################
+#>   [div] lower = better; [sim] higher = better. kappa: 1 = perfect, 0 = random relabelling.
+#>   Mantel row: Pearson correlation of the off-diagonal entries, on the scale above.
+#>   The permutation test assesses association only; fidelity is judged by the
+#>   observed values, kappa and their confidence intervals.
 #> 
 #> 
 #> 
@@ -563,27 +576,27 @@ summary(val)
 #>    Loss of Interpretability (LoI) --Decomposition
 #> ##############################################################################
 #> 
-#>   nLoI (normalized):   0.0480
-#>   LoI (raw):           192.1100
+#>   nLoI (normalized):   0.0238
+#>   LoI (raw):           95.3116
 #>   n = 90, pairs = 4005 (within: 1168, between: 2837)
 #> 
 #> ------------------------------------------------------------------------------
 #>   Component              Total       Pairs     Mean/pair
 #> ------------------------------------------------------------------------------
-#>   Within-node (LoI_in)    8.6039       1168     0.007366
-#>   Between-node (LoI_out)183.5062       2837     0.064683
+#>   Within-node (LoI_in)   29.0289       1168     0.024854
+#>   Between-node (LoI_out) 66.2827       2837     0.023364
 #> ------------------------------------------------------------------------------
 #> 
 #>   Per-pair interpretation (comparable across components):
 #> 
-#>     mean_in  = 0.007366  (avg calibration error within nodes)
-#>     mean_out = 0.064683  (avg ensemble proximity lost by separation)
+#>     mean_in  = 0.024854  (avg calibration error within nodes)
+#>     mean_out = 0.023364  (avg ensemble proximity lost by separation)
 #> 
 #>   Diagnostic: LOW mean_out. The partition correctly separates pairs
 #>   that have low ensemble proximity --the tree structure is well-placed.
 #> 
-#>   Diagnostic: LOW mean_in. Within-node proximity values closely
-#>   match the ensemble --excellent calibration.
+#>   Diagnostic: MODERATE mean_in. Some within-node calibration error,
+#>   typical of the fuzzy-to-crisp structural transition.
 #> 
 #> ##############################################################################
 ```
@@ -596,6 +609,38 @@ plot(val)
 
 <img src="man/figures/README-unnamed-chunk-26-1.png" alt="" width="100%" />
 
+**With bootstrap intervals and an equivalence test** (H0: nLoI \>= 0.1):
+
+``` r
+val_boot <- eValidation(training, tree, D, test = "measures", graph = FALSE,
+                        n_perm = 999, n_boot = 199, delta = 0.1, seed = 42)
+print(val_boot)
+#> 
+#>   E2Tree Validation
+#>   Matrix dimension: 90 x 90   Pairs: 4005   Scale: O
+#> 
+#>   --------------------------------------------------------------------------------------------
+#>   Measure           Observed Null mean    kappa         Z   p-value  95% bootstrap CI
+#>   --------------------------------------------------------------------------------------------
+#>   nLoI       [div]    0.0238    0.3969    0.940    -58.95     0.001  [0.0125, 0.0362] 
+#>   sqrt_nLoI  [div]    0.1543    0.6300    0.755    -94.24     0.001  [0.1117, 0.1903] 
+#>   Hellinger  [div]    0.1367    0.6181    0.779    -96.18     0.001  [0.0863, 0.1806] 
+#>   wRMSE      [div]    0.1646    0.8548    0.807   -145.17     0.001  [0.1319, 0.1980] 
+#>   RV         [sim]    0.9835    0.3049    0.976    +57.32     0.001  [0.9736, 0.9907] 
+#>   SSIM       [sim]    0.8311    0.0109    0.829   +143.67     0.001  -- 
+#>   Mantel     [sim]    0.9769    0.0000    0.977    +57.32     0.001  [0.9650, 0.9864] 
+#>   --------------------------------------------------------------------------------------------
+#>   Permutations: 999 (row/column, shared by all measures)
+#>   Bootstrap: 199 replicates (observations resampled); kappa(nLoI) CI [0.900, 0.970]
+#>   Equivalence test H0: nLoI >= 0.1000 -> upper 95% bound = 0.0333: fidelity established
+#>   LoI decomposition (per-pair averages): mean_in = 0.0249, mean_out = 0.0234
+#> 
+#>   [div] lower = better; [sim] higher = better. kappa: 1 = perfect, 0 = random relabelling.
+#>   Mantel row: Pearson correlation of the off-diagonal entries, on the scale above.
+#>   The permutation test assesses association only; fidelity is judged by the
+#>   observed values, kappa and their confidence intervals.
+```
+
 ### Extracting results with accessors
 
 Use accessor functions instead of direct `$` access:
@@ -603,24 +648,28 @@ Use accessor functions instead of direct `$` access:
 ``` r
 # Validation measures table
 measures(val)
-#>      method       type   observed   null_mean     null_sd     z_stat p_value
-#> 1      nLoI divergence 0.04796755 0.412605505 0.006438700  -56.63223   0.001
-#> 2 Hellinger divergence 0.21542068 0.625021454 0.005044737  -81.19368   0.001
-#> 3     wRMSE divergence 0.16995523 0.840584726 0.004710777 -142.36068   0.001
-#> 4        RV similarity 0.96743746 0.329429934 0.011185735   57.03760   0.001
-#> 5      SSIM similarity 0.64198676 0.008751186 0.005436671  116.47487   0.001
-#>     ci_lower  ci_upper
-#> 1 0.04013923 0.0626473
-#> 2 0.20911191 0.2271914
-#> 3 0.16400739 0.1810256
-#> 4 0.94219513 0.9816048
-#> 5 0.62833640 0.6503210
+#>              method       type   observed    null_mean     null_sd     z_stat
+#> nLoI           nLoI divergence 0.02379816 0.3968858147 0.006570923  -56.77857
+#> sqrt_nLoI sqrt_nLoI divergence 0.15426653 0.6297510104 0.005254363  -90.49327
+#> Hellinger Hellinger divergence 0.13674034 0.6178906040 0.005191854  -92.67408
+#> wRMSE         wRMSE divergence 0.16462378 0.8546208304 0.004908716 -140.56569
+#> RV               RV similarity 0.98350707 0.3054479467 0.012231951   55.43344
+#> SSIM           SSIM similarity 0.83109941 0.0110314260 0.005738992  142.89408
+#> Mantel       Mantel similarity 0.97689017 0.0007505837 0.017609218   55.43344
+#>           p_value     kappa
+#> nLoI        0.001 0.9400378
+#> sqrt_nLoI   0.001 0.7550357
+#> Hellinger   0.001 0.7786981
+#> wRMSE       0.001 0.8073721
+#> RV          0.001 0.9762539
+#> SSIM        0.001 0.8292154
+#> Mantel      0.001 0.9768728
 
 # Proximity matrices
 prox <- proximity(val, type = "both")
 str(prox, max.level = 1)
 #> List of 2
-#>  $ ensemble: num [1:90, 1:90] 1 0.947 0.951 0.917 0.92 ...
+#>  $ ensemble: num [1:90, 1:90] 1 0.898 0.905 0.842 0.847 ...
 #>   ..- attr(*, "dimnames")=List of 2
 #>  $ e2tree  : num [1:90, 1:90] 1 1 1 1 1 1 1 1 1 1 ...
 #>   ..- attr(*, "dimnames")=List of 2
@@ -641,38 +690,44 @@ Since the number of within-node and between-node pairs can differ
 dramatically, the `loi()` function reports **per-pair averages**
 (`mean_in` and `mean_out`) that enable meaningful comparison:
 
+Pass the leaf of each row through the `leaves` argument, as
+`eValidation()` does internally: `val$leaves` follows the row order of
+the matrices returned by `eValidation()`. Without it, within-node pairs
+are identified by `O_hat > 0`, which misreads leaves of weight zero
+(possible in regression); the nLoI itself does not change.
+
 ``` r
 O <- proximity(val, type = "ensemble")
 O_hat <- proximity(val, type = "e2tree")
 
-result <- loi(O, O_hat)
+result <- loi(O, O_hat, leaves = val$leaves)
 summary(result)
 #> 
 #> ##############################################################################
 #>    Loss of Interpretability (LoI) --Decomposition
 #> ##############################################################################
 #> 
-#>   nLoI (normalized):   0.0480
-#>   LoI (raw):           192.1100
+#>   nLoI (normalized):   0.0238
+#>   LoI (raw):           95.3116
 #>   n = 90, pairs = 4005 (within: 1168, between: 2837)
 #> 
 #> ------------------------------------------------------------------------------
 #>   Component              Total       Pairs     Mean/pair
 #> ------------------------------------------------------------------------------
-#>   Within-node (LoI_in)    8.6039       1168     0.007366
-#>   Between-node (LoI_out)183.5062       2837     0.064683
+#>   Within-node (LoI_in)   29.0289       1168     0.024854
+#>   Between-node (LoI_out) 66.2827       2837     0.023364
 #> ------------------------------------------------------------------------------
 #> 
 #>   Per-pair interpretation (comparable across components):
 #> 
-#>     mean_in  = 0.007366  (avg calibration error within nodes)
-#>     mean_out = 0.064683  (avg ensemble proximity lost by separation)
+#>     mean_in  = 0.024854  (avg calibration error within nodes)
+#>     mean_out = 0.023364  (avg ensemble proximity lost by separation)
 #> 
 #>   Diagnostic: LOW mean_out. The partition correctly separates pairs
 #>   that have low ensemble proximity --the tree structure is well-placed.
 #> 
-#>   Diagnostic: LOW mean_in. Within-node proximity values closely
-#>   match the ensemble --excellent calibration.
+#>   Diagnostic: MODERATE mean_in. Some within-node calibration error,
+#>   typical of the fuzzy-to-crisp structural transition.
 #> 
 #> ##############################################################################
 ```
@@ -693,30 +748,32 @@ The per-pair averages provide actionable diagnostics:
 For a quick significance assessment:
 
 ``` r
-perm <- loi_perm(O, O_hat, n_perm = 999, seed = 42)
+perm <- loi_perm(O, O_hat, n_perm = 999, n_boot = 199, seed = 42,
+                 leaves = val$leaves)
 print(perm)
 #> 
 #> ==============================================================================
 #>    Permutation Test for Loss of Interpretability (LoI)
 #> ==============================================================================
 #> 
-#>   Observed nLoI:       0.0480
-#>   Null mean:           0.4128
-#>   Null SD:             0.0062
-#>   Z-statistic:         -58.5019
+#>   Observed nLoI:       0.0238
+#>   Null mean:           0.3969
+#>   Exact null mean:     0.3969   kappa = 0.940
+#>   Null SD:             0.0063
+#>   Z-statistic:         -58.9556
 #> 
 #> ------------------------------------------------------------------------------
 #>   Hypothesis Test (H1: nLoI < expected by chance)
 #> ------------------------------------------------------------------------------
 #>   p-value:             0.0010 **
-#>   95% CI:             [0.0399, 0.0646]
 #>   Permutations:        999 (row/column)
+#>   95% bootstrap CI:    [0.0125, 0.0362]  (199 replicates)
 #> 
 #> ------------------------------------------------------------------------------
 #>   Decomposition (per-pair averages)
 #> ------------------------------------------------------------------------------
-#>   mean_in  (within):   0.007366  (n_pairs = 1168)
-#>   mean_out (between):  0.064683  (n_pairs = 2837)
+#>   mean_in  (within):   0.024854  (n_pairs = 1168)
+#>   mean_out (between):  0.023364  (n_pairs = 2837)
 #> 
 #> ==============================================================================
 #>   Signif. codes: 0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1
