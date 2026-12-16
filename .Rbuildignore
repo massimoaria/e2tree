@@ -18,3 +18,4 @@ Appunti$
 ^data-raw$
 ^tests/testthat/Rplots\.pdf$
 ^tests/testthat/testthat-problems\.rds$
+^\.positai$

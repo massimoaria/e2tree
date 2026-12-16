@@ -13,3 +13,4 @@ tests/testthat/*.pdf
 /doc/
 /Meta/
 tests/testthat/testthat-problems.rds
+.positai

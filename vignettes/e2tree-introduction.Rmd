@@ -14,7 +14,9 @@ knitr::opts_chunk$set(
   collapse = TRUE,
   comment = "#>",
   fig.width = 7,
-  fig.height = 5
+  fig.height = 5,
+  # randomForest is a suggested package: skip the code if it is not installed
+  eval = requireNamespace("randomForest", quietly = TRUE)
 )
 ```
 

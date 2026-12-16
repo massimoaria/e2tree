@@ -1,8 +1,8 @@
 ---
-title: "Using e2tree with XGBoost, GBM, LightGBM, and CatBoost"
+title: "Using e2tree with XGBoost, GBM, and LightGBM"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Using e2tree with XGBoost, GBM, LightGBM, and CatBoost}
+  %\VignetteIndexEntry{Using e2tree with XGBoost, GBM, and LightGBM}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -29,6 +29,9 @@ backends in addition to `randomForest` and `ranger`:
 
 The workflow is identical regardless of the backend: train a model, build the
 dissimilarity matrix with `createDisMatrix()`, then call `e2tree()`.
+
+CatBoost is not on CRAN and must be installed separately, so no worked example
+is included here.
 
 ---
 
@@ -247,82 +250,6 @@ ensemble <- lgb.train(
 # Pass the response column to createDisMatrix() via `label`. The
 # LightGBM adapter selects the columns it needs through the booster's
 # stored feature names, so any extra columns in `data` are ignored.
-D    <- createDisMatrix(ensemble, data = tr, label = "mpg",
-                        parallel = list(active = FALSE, no_cores = 1))
-tree <- e2tree(mpg ~ ., data = tr, D = D, ensemble = ensemble,
-               setting = list(impTotal = 0.1, maxDec = 1e-6, n = 2, level = 5))
-print(tree)
-```
-
----
-
-## CatBoost
-
-CatBoost is distributed separately and must be installed from GitHub:
-
-```{r catboost-install, eval = FALSE}
-# install.packages("remotes")
-remotes::install_github(                                                                                                        
-    "catboost/catboost",                 
-    subdir = "catboost/R-package",       
-    INSTALL_opts = c("--no-staged-install", "--no-multiarch", "--no-test-load")
-  ) 
-```
-
-### Classification (iris)
-
-```{r catboost-clf}
-library(catboost)
-
-data(iris)
-set.seed(42)
-n  <- floor(0.75 * nrow(iris))
-tr <- iris[sample(nrow(iris), n), ]
-
-pool_tr <- catboost.load_pool(
-  data  = tr[, 1:4],
-  label = as.integer(tr$Species) - 1L
-)
-
-ensemble <- catboost.train(
-  pool_tr,
-  params = list(loss_function = "MultiClass",
-                iterations    = 100,
-                logging_level = "Silent")
-)
-# Store label column name so the adapter can strip it from newdata
-attr(ensemble, "e2tree_label") <- "Species"
-
-D    <- createDisMatrix(ensemble, data = tr, label = "Species",
-                        parallel = list(active = FALSE, no_cores = 1))
-tree <- e2tree(Species ~ ., data = tr, D = D, ensemble = ensemble,
-               setting = list(impTotal = 0.1, maxDec = 0.01, n = 2, level = 5))
-print(tree)
-```
-
-### Regression (mtcars)
-
-```{r catboost-reg}
-library(catboost)
-
-data(mtcars)
-set.seed(42)
-n  <- floor(0.75 * nrow(mtcars))
-tr <- mtcars[sample(nrow(mtcars), n), ]
-
-pool_tr <- catboost.load_pool(
-  data  = tr[, -1],
-  label = tr$mpg
-)
-
-ensemble <- catboost.train(
-  pool_tr,
-  params = list(loss_function  = "RMSE",
-                iterations     = 100,
-                logging_level  = "Silent")
-)
-attr(ensemble, "e2tree_label") <- "mpg"
-
 D    <- createDisMatrix(ensemble, data = tr, label = "mpg",
                         parallel = list(active = FALSE, no_cores = 1))
 tree <- e2tree(mpg ~ ., data = tr, D = D, ensemble = ensemble,
