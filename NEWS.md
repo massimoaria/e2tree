@@ -1,3 +1,5 @@
+# e2tree 1.3.1
+
 # e2tree 1.3.0
 
 ## Breaking changes
