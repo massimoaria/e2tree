@@ -354,7 +354,6 @@ plot.e2nodeStats <- function(x, top = 6, ...) {
 #' }
 #'
 #' @importFrom graphics boxplot barplot par legend
-#' @importFrom stats prop.table
 #' @export
 plotNodeComparison <- function(fit, node1, node2, data = NULL, top = 6) {
 

@@ -59,6 +59,9 @@ require(ranger)
 require(dplyr)
 require(ggplot2)
 if (!(require(rsample, quietly=TRUE))){install.packages("rsample"); require(rsample, quietly=TRUE)}
+#> 
+#> The downloaded binary packages are in
+#>  /var/folders/lh/7mrcjmgx18l44jd6m848qrjc0000gn/T//RtmpJg17Mc/downloaded_packages
 options(dplyr.summarise.inform = FALSE)
 ```
 

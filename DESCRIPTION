@@ -1,6 +1,6 @@
 Package: e2tree
 Title: Explainable Ensemble Trees
-Version: 1.3.0
+Version: 1.3.0.0.9
 Authors@R: c(
     person(given = "Massimo",
            family = "Aria",
@@ -53,4 +53,4 @@ VignetteBuilder: knitr
 Config/testthat/edition: 3
 Depends:
     R (>= 3.5)
-Config/roxygen2/version: 8.0.0
+Config/roxygen2/version: 8.1.1
